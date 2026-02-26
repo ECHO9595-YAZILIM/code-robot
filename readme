@@ -1,1 +1,109 @@
-What is your name.
+# FRC Robot Code Review & SmartDashboard Guide
+
+## Bugs Fixed in Original Code
+
+### BUG 1 (CRITICAL) — NullPointerException crash that prevents SmartDashboard from working
+
+In the original `teleopPeriodic()`, this code runs OUTSIDE the `hasTargets()` check:
+
+```java
+PhotonTrackedTarget target = result.getBestTarget();
+SmartDashboard.putNumber("Yaw", target.getYaw());
+SmartDashboard.putNumber("Pitch", target.getPitch());
+```
+
+When no AprilTag is visible, `getBestTarget()` returns `null`. Calling `.getYaw()`
+on `null` throws a NullPointerException, which **crashes the robot code every loop
+iteration**. This means SmartDashboard values never get published because the code
+dies before reaching the `putNumber` calls.
+
+**Fix:** All target access is now inside the `if (hasTargets)` block, moved to
+`robotPeriodic()` so it runs in every mode.
+
+### BUG 2 — No `robotPeriodic()` method
+
+The original code only publishes SmartDashboard data inside `teleopPeriodic()`.
+This means data is only visible when the robot is in Teleop mode, and even then
+the NPE from Bug 1 was crashing it.
+
+**Fix:** Added a `robotPeriodic()` override that publishes gyro, encoder, and
+vision data every 20ms in ALL modes (Disabled, Autonomous, Teleop, Test).
+
+### BUG 3 — Redundant else-if
+
+```java
+else if (!result.hasTargets())  // redundant: else already means !hasTargets
+```
+
+Simplified to just `else`.
+
+### BUG 4 — Extra semicolon
+
+```java
+private static final PhotonCamera cam = new PhotonCamera("Pi Kamera");;
+```
+
+Removed the double semicolon.
+
+---
+
+## How to View SmartDashboard Data
+
+You have three dashboard applications that can display the data your robot publishes.
+They all read from NetworkTables, which is what `SmartDashboard.putNumber/putBoolean`
+writes to.
+
+### Option 1: Shuffleboard (Recommended)
+
+1. Launch **Shuffleboard** from the WPILib VS Code command palette:
+   `WPILib: Start Tool` → select `Shuffleboard`
+2. Connect to your robot (it auto-connects when the robot code is running)
+3. In the left sidebar, expand **Sources → NetworkTables → SmartDashboard**
+4. You will see all published values listed there (Gyro Angle, Has Target, etc.)
+5. **Drag and drop** any value from the sidebar onto the main dashboard area
+6. Right-click a widget to change its display type (graph, dial, boolean box, etc.)
+
+### Option 2: Glass
+
+1. Launch **Glass** from `WPILib: Start Tool` → select `Glass`
+2. Go to the menu: **NetworkTables → SmartDashboard**
+3. Check the values you want to see — they appear as draggable windows
+
+### Option 3: SmartDashboard (Legacy)
+
+1. Launch **SmartDashboard** from `WPILib: Start Tool`
+2. Values auto-populate as the robot publishes them — no manual field creation needed
+3. If values don't appear, check `View → Add...` or ensure you're connected to the robot
+
+### Troubleshooting: "No values appear"
+
+| Problem | Solution |
+|---------|----------|
+| Robot code is crashing (Bug 1 above) | Use the fixed code — the NPE was killing the code before values were published |
+| Dashboard not connected | Check that the Team Number is set correctly in dashboard settings |
+| Dashboard shows old/stale data | Restart the dashboard application |
+| Using Driver Station only | Driver Station does NOT show SmartDashboard values — you need one of the 3 apps above |
+| Values appear in sidebar but not on screen | You need to drag them from the Sources sidebar onto the dashboard area (Shuffleboard) |
+
+### Values Published by the Fixed Code
+
+| Key | Type | When | Description |
+|-----|------|------|-------------|
+| `Gyro Angle` | Number | Always | Cumulative gyro angle (degrees) |
+| `Gyro Yaw` | Number | Always | Yaw angle from NavX |
+| `Left Encoder (revs)` | Number | Always | Left motor encoder position |
+| `Right Encoder (revs)` | Number | Always | Right motor encoder position |
+| `Avg Position (m)` | Number | Always | Average position in meters |
+| `Has Target` | Boolean | Always | Whether an AprilTag is visible |
+| `Target Yaw` | Number | When target visible | Horizontal offset to target |
+| `Target Pitch` | Number | When target visible | Vertical offset to target |
+| `Target Area` | Number | When target visible | How much of the frame the target fills |
+| `Target ID` | Number | When target visible | AprilTag fiducial ID |
+| `Vision Tracking` | Boolean | Teleop | Whether vision auto-aim is active |
+| `Rotation Hold Active` | Boolean | Always | Whether rotation PID hold is engaged |
+| `Position Hold Active` | Boolean | Always | Whether position PID hold is engaged |
+| `Rotation Target` | Number | Test + rotation hold | Target angle for rotation PID |
+| `Rotation Error` | Number | Test + rotation hold | Current rotation PID error |
+| `Position Target (m)` | Number | Test + position hold | Target position for position PID |
+| `Position Current (m)` | Number | Test + position hold | Current measured position |
+| `Position Error (m)` | Number | Test + position hold | Current position PID error |
