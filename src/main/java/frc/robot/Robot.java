@@ -55,7 +55,7 @@ public class Robot extends TimedRobot {
 
   private static final double APRILTAG_TURN_KP = 0.03;
   private static final double APRILTAG_MAX_TURN = 0.6;
-  private static final PhotonCamera cam = new PhotonCamera("Pi Kamera");
+  private static final PhotonCamera cam = new PhotonCamera("pi kamera");
 
   public Robot() {
     m_rotationPid.setTolerance(2.0);
